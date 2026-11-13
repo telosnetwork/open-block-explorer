@@ -4,6 +4,7 @@ import { Producer } from 'src/types';
 import { getChain } from 'src/config/ConfigManager';
 import { useAccountStore } from 'src/stores/account';
 import { useChainStore } from 'src/stores/chain';
+import { getMaxPaidProducers, getProducerReward24h } from 'src/utils/producer-pay';
 
 const chain = getChain();
 
@@ -46,6 +47,7 @@ export default defineComponent({
             (): Producer[] => chainStore.producers || [],
         );
         const producerPay = computed(() => props.top21pay24h);
+        const maxPaidProducers = getMaxPaidProducers(chain.getChainId());
         const bpTop21 = computed(() => chainStore.producerSchedule);
 
         const maxSelected = computed(
@@ -92,6 +94,8 @@ export default defineComponent({
             currentVote,
             pagination,
             producerPay,
+            maxPaidProducers,
+            getProducerReward24h,
             symbol,
             updateVote,
             removeVote,
@@ -154,7 +158,7 @@ export default defineComponent({
                                         label="Top 21"
                                     />
                                     <q-chip
-                                        v-else-if="(producerRows.indexOf(bp) + 1) < 36"
+                                        v-else-if="i + 1 <= maxPaidProducers"
                                         outline
                                         square
                                         color="primary"
@@ -187,7 +191,7 @@ export default defineComponent({
                                 </div>
                             </div>
                             <div class="col-2 q-py-md">
-                                <div class="row items-center full-height">{{ ((producerRows.indexOf(bp) + 1) < 22 ? (producerPay*((120-2*producerRows.indexOf(bp))/100)) : (producerRows.indexOf(bp) + 1) < 36 ? ((producerPay/2)*((162-2*producerRows.indexOf(bp))/100)) : 0 ).toFixed(0)  + ` ${symbol}` }}</div>
+                                <div class="row items-center full-height">{{ getProducerReward24h(i + 1, producerPay, maxPaidProducers).toFixed(0) + ` ${symbol}` }}</div>
                             </div>
                             <div class="col-1 select-box q-py-md">
                                 <div class="row full-selection justify-center">

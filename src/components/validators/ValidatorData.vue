@@ -10,6 +10,7 @@ import { Name } from '@wharfkit/session';
 import { formatCurrency, assetToAmount } from 'src/utils/string-utils';
 import { useAccountStore } from 'src/stores/account';
 import { useChainStore } from 'src/stores/chain';
+import { getBaseProducerPay24h, getMaxPaidProducers, ProducerPayAverage } from 'src/utils/producer-pay';
 
 const chain = getChain();
 
@@ -28,13 +29,10 @@ export default defineComponent({
         const balance = computed(
             () => formatCurrency(lastWeight.value, 2, symbol),
         );
-        const activecount = computed(() => {
-            if (chainStore.producers.length > 35) {
-                return 35;
-            } else {
-                return chainStore.producers.length;
-            }
-        });
+        const activecount = computed(() => Math.min(
+            chainStore.producers.length,
+            getMaxPaidProducers(chain.getChainId()),
+        ));
         const lastUpdated = ref<string>('');
         const producerVotes = ref<Name[]>([]);
         const currentVote = computed(() => accountStore.vote);
@@ -79,31 +77,21 @@ export default defineComponent({
         }
 
         async function updatePayRate() {
-            const sharecount =
-                activecount.value <= 21
-                    ? ((activecount.value / 2.0) * (2.0 * 1.2 - (activecount.value - 1) * 0.02) * 2.0)
-                    : (42.0 + ((activecount.value - 21) / 2.0) * (2.0 * 1.2 - (activecount.value - 22) * 0.02));
-
             const paramsPayrate = {
                 code: 'delphioracle',
                 scope: 'tlosusd',
                 table: 'averages',
             } as GetTableRowsParams;
 
-            const tlosusd = (
+            const averages = (
                 (await api.getTableRows(paramsPayrate)) as {
-                    rows: { value: number }[];
+                    rows: ProducerPayAverage[];
                 }
-            ).rows[0].value;
+            ).rows;
 
-            // Calculate base value using the formula
-            const baseValue = Math.min(
-                ((189000 * 12) / 365) * Math.pow(tlosusd / 10000.0, -0.516),
-                ((315000 * 12) / 365),
+            top21pay24h.value = getBaseProducerPay24h(
+                chain.getChainId(), activecount.value, averages,
             );
-
-            // Apply sharecount division and multiply by 10000
-            top21pay24h.value = (baseValue * 2) / sharecount;
         }
 
         async function updateSupply() {
